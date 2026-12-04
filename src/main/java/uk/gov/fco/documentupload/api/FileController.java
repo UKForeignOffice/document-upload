@@ -20,6 +20,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import uk.gov.fco.documentupload.service.AntiVirusService;
 import uk.gov.fco.documentupload.service.FileCheckService;
 import uk.gov.fco.documentupload.service.OCRService;
+import uk.gov.fco.documentupload.service.TransformationService;
 import uk.gov.fco.documentupload.service.merger.Merger;
 import uk.gov.fco.documentupload.service.storage.FileUpload;
 import uk.gov.fco.documentupload.service.storage.StorageClient;
@@ -44,6 +45,7 @@ public class FileController {
     private final Collection<Merger> mergers;
     private final OCRService ocrService;
     private final FileCheckService fileCheckService;
+    private final TransformationService transformationService;
 
     @PostMapping
     @ApiResponses({
@@ -136,21 +138,29 @@ public class FileController {
                                     passedQualityCheck = false;
                                 }
                             }
+                            FileUpload cleanUpload = transformationService.reconstruct(merger.merge(uploads));
                             if (!passedQualityCheck) {
                                 log.info("Quality check failed for file. Uploading file and returning warning");
-                                String id = storageClient.store(merger.merge(uploads));
+                                String id = storageClient.store(cleanUpload);
                                 output.setResult(
                                         ResponseEntity
                                                 .created(builder.path("/files/{id}").build(id)).body("qualityWarning"));
                             } else {
                                 log.info("File is good quality, uploading file");
-                                String id = storageClient.store(merger.merge(uploads));
+                                String id = storageClient.store(cleanUpload);
                                 output.setResult(
                                         ResponseEntity
                                                 .created(builder.path("/files/{id}").build(id)).build());
                             }
                         }
                     }
+                } catch (TransformationService.TransformationRejectedException e) {
+                    log.info("File rejected by transformation engine (status={})", e.getStatus());
+                    HttpStatus responseStatus = e.getStatus() == 415
+                            ? HttpStatus.BAD_REQUEST
+                            : HttpStatus.UNPROCESSABLE_CONTENT;
+                    String body = e.getStatus() == 415 ? "fileTypeError" : "transformError";
+                    output.setResult(ResponseEntity.status(responseStatus).body(body));
                 } catch (NoSupportedMergerException e) {
                     log.info("No supported merger found", e);
                     output.setResult(ResponseEntity

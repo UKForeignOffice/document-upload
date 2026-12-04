@@ -49,6 +49,11 @@ ocr:
   sharpness:
     threshold: ${SHARPNESS_THRESHOLD:60}
 
+transformation:
+  enabled: ${TRANSFORMATION_ENABLED:false}
+  url: ${TRANSFORMATION_URL:http://cdr-tool:8080/reconstruct}
+  timeout: ${TRANSFORMATION_TIMEOUT:60000}
+
 ---
 
 spring:
