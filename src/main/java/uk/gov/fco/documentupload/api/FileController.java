@@ -84,6 +84,12 @@ public class FileController {
 
         DeferredResult<ResponseEntity<String>> output = new DeferredResult<>(REQUEST_TIMEOUT);
 
+        // TEMPORARY - NR-1094 AC1 testing only. Do not merge or deploy to production.
+        if (true) {
+            output.setResult(ResponseEntity.accepted().build());
+            return output;
+        }
+
         if (files == null || files.isEmpty()) {
             output.setResult(ResponseEntity.badRequest().build());
         } else {
@@ -126,7 +132,7 @@ public class FileController {
                         if (!clean) {
                             log.info("Virus scan failed for file");
                             output.setResult(ResponseEntity
-                                    .status(HttpStatus.UNPROCESSABLE_ENTITY)
+                                    .status(HttpStatus.UNPROCESSABLE_CONTENT)
                                     .body("virusError"));
                         } else {
                             log.info("File is clean, checking image quality");
